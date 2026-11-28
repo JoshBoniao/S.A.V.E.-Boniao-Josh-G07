@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
-
+from django.contrib.auth.forms import AuthenticationForm
 from .models import CustomUser
 
 
@@ -46,3 +46,13 @@ class CustomUserCreationForm(UserCreationForm):
         if CustomUser.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("An account with this email already exists.")
         return email
+
+class StyledAuthenticationForm(AuthenticationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].widget.attrs.update(
+            {"class": "field-input", "autocomplete": "username"}
+        )
+        self.fields["password"].widget.attrs.update(
+            {"class": "field-input", "autocomplete": "current-password"}
+        )

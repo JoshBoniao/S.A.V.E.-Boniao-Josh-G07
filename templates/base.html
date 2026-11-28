@@ -1,0 +1,50 @@
+{% load static %}<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}S.A.V.E.{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Sora:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{% static 'css/save.css' %}" />
+  </head>
+  <body>
+    <nav class="topbar">
+      <a class="brand" href="{% url 'dashboard' %}">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="16" fill="#38B6F0" />
+          <path
+            d="M17.6 5.5 9.5 17.2h5.6l-1.1 9.3 8.5-12.2h-5.7l.8-8.8Z"
+            fill="#fff"
+          />
+        </svg>
+        <span>S.A.V.E.</span>
+      </a>
+      <div class="topbar-links">
+        {% if user.is_authenticated %}
+        <span class="topbar-greeting"
+          >Hi, {{ user.first_name|default:user.username }}</span
+        >
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-quiet">Log out</button>
+        </form>
+        {% else %}
+        <a class="link-quiet" href="{% url 'login' %}">Log in</a>
+        <a class="btn btn-outline" href="{% url 'register' %}">Sign up</a>
+        {% endif %}
+      </div>
+    </nav>
+
+    <main class="page">{% block content %}{% endblock %}</main>
+
+    <footer class="footer">
+      {% block footer %}S.A.V.E. &ndash; Save Ampere for Valued Electricity
+      {% endblock %}
+    </footer>
+  </body>
+</html>
