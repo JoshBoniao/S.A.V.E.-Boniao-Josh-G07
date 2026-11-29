@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}S.A.V.E. - No access{% endblock %}
+{% block content %}
+<section class="card form-card">
+    <h2 class="panel-title">You don’t have access to this page</h2>
+    <p class="panel-sub">This page is only available to household administrators.</p>
+    <a class="btn btn-primary" href="{% url 'dashboard' %}">Back to dashboard</a>
+</section>
+{% endblock %}

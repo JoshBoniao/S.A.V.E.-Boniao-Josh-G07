@@ -250,3 +250,68 @@ a:hover { color: var(--sky-800); }
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
 }
+
+
+/* ===== S.A.V.E. feature screens ===== */
+.page.page-top { align-items: flex-start; }
+.container { width: 100%; max-width: 1080px; }
+
+.topbar { flex-wrap: wrap; gap: 10px 20px; }
+.mainnav { display: flex; flex-wrap: wrap; gap: 4px; margin-right: auto; margin-left: 12px; }
+.mainnav a { padding: 7px 12px; border-radius: 8px; color: var(--gray-600); font-weight: 500; text-decoration: none; }
+.mainnav a:hover { background: var(--gray-50); color: var(--gray-800); }
+.mainnav a[aria-current="page"] { background: var(--sky-100); color: var(--sky-800); }
+
+.flash-wrap { width: 100%; max-width: 1080px; margin: 16px auto 0; padding: 0 clamp(12px, 4vw, 40px); }
+.flash { margin: 0 0 8px; padding: 11px 16px; border-radius: 10px; font-weight: 500; border: 1px solid transparent; }
+.flash-success { background: #e6f5ee; color: #1b5e3b; border-color: #b9e2cc; }
+.flash-error { background: var(--danger-bg); color: var(--danger); border-color: #f3c2bd; }
+.flash-warning { background: #fff5dc; color: #7a5200; border-color: #f0dca0; }
+.flash-info { background: var(--sky-100); color: var(--sky-800); border-color: var(--sky-300); }
+
+.card { background: var(--white); border-radius: 16px; box-shadow: 0 6px 24px rgba(38, 50, 61, 0.08); }
+.form-card { width: 100%; max-width: 560px; padding: clamp(24px, 4vw, 40px); }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+.page-head .panel-sub { margin-bottom: 0; }
+.section-title { margin: 26px 0 10px; font-family: var(--font-display); font-size: 1.1rem; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn-danger { background: var(--danger); color: var(--white); }
+.btn-danger:hover { background: #8f1e18; color: var(--white); }
+select.field-input { appearance: auto; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px 16px; margin-bottom: 16px; background: var(--white); border-radius: 14px; box-shadow: 0 6px 24px rgba(38, 50, 61, 0.06); }
+.toolbar .field { min-width: 160px; flex: 1 1 160px; }
+.toolbar .btn { height: 44px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; background: var(--white); border-radius: 14px; border-left: 4px solid var(--sky-500); box-shadow: 0 6px 24px rgba(38, 50, 61, 0.06); text-decoration: none; color: inherit; }
+.stat span { font-size: 0.85rem; color: var(--gray-600); }
+.stat strong { font-family: var(--font-display); font-size: 1.25rem; }
+a.stat-link:hover { background: var(--sky-50); }
+.note { padding: 12px 16px; background: var(--sky-50); border-radius: 12px; }
+
+.table-card { overflow: hidden; }
+.table-scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.table th, .table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--gray-100); white-space: nowrap; }
+.table th { background: var(--gray-50); font-weight: 600; color: var(--gray-600); font-size: 0.875rem; }
+.table tbody tr:hover { background: var(--sky-50); }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table .actions { text-align: right; }
+.table .actions a { margin-left: 12px; }
+.table a.danger, a.danger { color: var(--danger); }
+.empty { margin: 0; padding: 32px 20px; text-align: center; color: var(--gray-600); }
+.more { margin: 0; padding: 12px 16px; border-top: 1px solid var(--gray-100); font-size: 0.9rem; }
+.share { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.share .bar { display: inline-block; height: 8px; width: 80px; border-radius: 999px; background: linear-gradient(to right, var(--sky-500) var(--w), var(--gray-100) var(--w)); }
+
+.pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; color: var(--gray-600); }
+.tabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--white); border-radius: 12px; }
+.tabs a { padding: 8px 16px; border-radius: 9px; color: var(--gray-600); font-weight: 600; text-decoration: none; }
+.tabs a[aria-current="page"] { background: var(--sky-700); color: var(--white); }
+
+@media (max-width: 760px) {
+    .mainnav { order: 3; width: 100%; margin: 0; }
+}

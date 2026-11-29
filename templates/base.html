@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="{% static 'css/save.css' %}" />
   </head>
   <body>
+    {% with url_name=request.resolver_match.url_name|default:"" %}
     <nav class="topbar">
       <a class="brand" href="{% url 'dashboard' %}">
         <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -24,6 +25,18 @@
         </svg>
         <span>S.A.V.E.</span>
       </a>
+
+      {% if user.is_authenticated %}
+      <div class="mainnav">
+            <a href="{% url 'dashboard' %}" {% if url_name == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+            <a href="{% url 'appliance_list' %}" {% if 'appliance' in url_name %}aria-current="page"{% endif %}>Appliances</a>
+            <!-- Add each slice's link here -->
+            {% if user.is_household_admin %}
+            <!-- Add the admin links (Rates, Users) here -->
+            {% endif %}
+        </div>
+      {% endif %}
+
       <div class="topbar-links">
         {% if user.is_authenticated %}
         <span class="topbar-greeting"
@@ -39,6 +52,15 @@
         {% endif %}
       </div>
     </nav>
+    {% endwith %}
+
+    {% if messages %}
+    <div class="flash-wrap" role="status">
+        {% for message in messages %}
+            <p class="flash flash-{{ message.tags }}">{{ message }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
 
     <main class="page">{% block content %}{% endblock %}</main>
 
