@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}S.A.V.E. - Delete {{ delete_label|lower }}{% endblock %}
+{% block page_class %}page-top{% endblock %}
+
+{% block content %}
+<section class="card form-card">
+    <h2 class="panel-title">Delete {{ delete_label|lower }}?</h2>
+    <p class="panel-sub">You are about to delete “{{ object }}”. This cannot be undone.</p>
+    {% if warning %}<div class="alert" role="alert">{{ warning }}</div>{% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="form-actions">
+            <button type="submit" class="btn btn-danger">Yes, delete</button>
+            <a class="btn btn-quiet" href="{{ cancel_url }}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}
