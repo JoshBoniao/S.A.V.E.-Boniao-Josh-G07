@@ -1,0 +1,22 @@
+{% extends "base.html" %} {% block title %}S.A.V.E. - Dashboard{% endblock %} 
+{% block content %}
+<section class="welcome">
+  <h2 class="panel-title">
+    Welcome, {{ user.first_name|default:user.username }}
+  </h2>
+  <dl class="facts">
+    <div>
+      <dt>Role</dt>
+      <dd>{{ user.get_role_display }}</dd>
+    </div>
+    <div>
+      <dt>Household</dt>
+      <dd>{{ user.household_name|default:"Not set" }}</dd>
+    </div>
+    <div>
+      <dt>Last login</dt>
+      <dd>{{ user.last_login|date:"M d, Y" }}</dd>
+    </div>
+  </dl>
+</section>
+{% endblock %}
