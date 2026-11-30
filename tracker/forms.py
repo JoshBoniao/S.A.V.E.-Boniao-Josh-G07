@@ -1,7 +1,8 @@
 from django import forms
 from .models import ElectricityRate
 from .models import Appliance
-
+from django.utils import timezone
+from .models import Category, UsageRecord
 
 class StyledFormMixin:
     def style_fields(self):
@@ -53,3 +54,50 @@ class ElectricityRateForm(StyledFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.style_fields()
+
+class UsageRecordForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = UsageRecord
+        fields = ["appliance", "usage_date", "hours_used"]
+        labels = {"usage_date": "Date used", "hours_used": "Hours used"}
+        widgets = {
+            "usage_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "hours_used": forms.NumberInput(
+                attrs={"placeholder": "e.g. 4.5", "step": "0.25", "min": "0.01", "max": "24"}
+            ),
+        }
+
+    def __init__(self, *args, owner=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["appliance"].queryset = Appliance.objects.filter(owner=owner).select_related(
+            "category"
+        )
+        self.fields["appliance"].empty_label = "Choose an appliance"
+        self.fields["usage_date"].widget.attrs["max"] = timezone.localdate().isoformat()
+        self.style_fields()
+
+    def clean_usage_date(self):
+        usage_date = self.cleaned_data["usage_date"]
+        if usage_date > timezone.localdate():
+            raise forms.ValidationError("The date cannot be in the future.")
+        return usage_date
+
+
+class UsageFilterForm(StyledFormMixin, forms.Form):
+    q = forms.CharField(required=False, label="Appliance", widget=forms.TextInput(attrs={"placeholder": "Search by appliance name"}))
+    category = forms.ModelChoiceField(
+        queryset=Category.objects.all(), required=False, empty_label="All categories"
+    )
+    date_from = forms.DateField(required=False, label="From", widget=forms.DateInput(attrs={"type": "date"}))
+    date_to = forms.DateField(required=False, label="To", widget=forms.DateInput(attrs={"type": "date"}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.style_fields()
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("date_from"), cleaned.get("date_to")
+        if start and end and start > end:
+            raise forms.ValidationError("“From” must be on or before “To”.")
+        return cleaned

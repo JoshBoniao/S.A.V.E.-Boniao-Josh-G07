@@ -30,6 +30,7 @@
       <div class="mainnav">
             <a href="{% url 'dashboard' %}" {% if url_name == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
             <a href="{% url 'appliance_list' %}" {% if 'appliance' in url_name %}aria-current="page"{% endif %}>Appliances</a>
+            <a href="{% url 'usage_list' %}" {% if 'usage' in url_name %}aria-current="page"{% endif %}>Usage</a>
             <!-- Add each slice's link here -->
             {% if user.is_household_admin %}
             <a href="{% url 'rate_list' %}" {% if 'rate' in url_name %}aria-current="page"{% endif %}>Rates</a>

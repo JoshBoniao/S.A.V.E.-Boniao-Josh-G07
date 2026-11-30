@@ -44,11 +44,12 @@
                 <tbody>
                 {% for a in object_list %}
                     <tr>
-                        <td>{{ a.name }}</td>
+                        <td><a href="{% url 'appliance_detail' a.pk %}">{{ a.name }}</a></td>
                         <td>{{ a.category.name }}</td>
                         <td class="num">{{ a.power_watts|floatformat:"-2g" }}</td>
                         {% if show_owner %}<td>{{ a.owner.username }}</td>{% endif %}
                         <td class="actions">
+                            <a href="{% url 'usage_create' %}?appliance={{ a.pk }}">Log usage</a>
                             <a href="{% url 'appliance_update' a.pk %}">Edit</a>
                             <a class="danger" href="{% url 'appliance_delete' a.pk %}">Delete</a>
                         </td>
