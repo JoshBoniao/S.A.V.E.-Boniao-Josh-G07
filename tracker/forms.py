@@ -1,5 +1,5 @@
 from django import forms
-
+from .models import ElectricityRate
 from .models import Appliance
 
 
@@ -37,3 +37,19 @@ class ApplianceForm(StyledFormMixin, forms.ModelForm):
         if duplicate.exists():
             raise forms.ValidationError("You already have an appliance with this name.")
         return name
+
+class ElectricityRateForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = ElectricityRate
+        fields = ["rate_per_kwh", "effective_date"]
+        labels = {"rate_per_kwh": "Rate per kWh (PHP)", "effective_date": "Effective from"}
+        widgets = {
+            "rate_per_kwh": forms.NumberInput(
+                attrs={"placeholder": "e.g. 12.50", "step": "0.0001", "min": "0.0001"}
+            ),
+            "effective_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.style_fields()

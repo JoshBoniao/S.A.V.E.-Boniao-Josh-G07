@@ -32,6 +32,7 @@
             <a href="{% url 'appliance_list' %}" {% if 'appliance' in url_name %}aria-current="page"{% endif %}>Appliances</a>
             <!-- Add each slice's link here -->
             {% if user.is_household_admin %}
+            <a href="{% url 'rate_list' %}" {% if 'rate' in url_name %}aria-current="page"{% endif %}>Rates</a>
             <!-- Add the admin links (Rates, Users) here -->
             {% endif %}
         </div>

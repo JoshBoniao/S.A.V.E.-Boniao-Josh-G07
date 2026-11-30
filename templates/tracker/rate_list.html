@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}S.A.V.E. - Electricity rates{% endblock %}
+{% block page_class %}page-top{% endblock %}
+
+{% block content %}
+<section class="container">
+    <div class="page-head">
+        <div>
+            <h2 class="panel-title">Electricity rates</h2>
+            <p class="panel-sub">Cost is calculated with the latest rate effective on or before the usage date.</p>
+        </div>
+        <a class="btn btn-primary" href="{% url 'rate_create' %}">Add rate</a>
+    </div>
+
+    {% if not has_rates %}
+        <div class="alert" role="alert">No rate has been set yet. Usage is currently costed at the default ₱{{ default_rate|floatformat:2 }} per kWh.</div>
+    {% endif %}
+
+    <div class="card table-card">
+        {% if object_list %}
+        <div class="table-scroll">
+            <table class="table">
+                <thead><tr><th>Effective from</th><th class="num">Rate per kWh</th><th>Added by</th><th class="actions">Actions</th></tr></thead>
+                <tbody>
+                {% for rate in object_list %}
+                    <tr>
+                        <td>{{ rate.effective_date|date:"M d, Y" }}</td>
+                        <td class="num">₱{{ rate.rate_per_kwh|floatformat:"2g" }}</td>
+                        <td>{{ rate.created_by.username|default:"—" }}</td>
+                        <td class="actions">
+                            <a href="{% url 'rate_update' rate.pk %}">Edit</a>
+                            <a class="danger" href="{% url 'rate_delete' rate.pk %}">Delete</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="empty">No rates yet. Add the per-kWh rate from your electricity bill.</p>
+        {% endif %}
+    </div>
+    {% include "partials/_pagination.html" %}
+</section>
+{% endblock %}

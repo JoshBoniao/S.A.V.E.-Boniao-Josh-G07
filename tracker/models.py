@@ -45,3 +45,36 @@ class Appliance(models.Model):
 
     def __str__(self):
         return self.name
+
+class ElectricityRate(models.Model):
+    rate_per_kwh = models.DecimalField(
+        "rate per kWh (PHP)",
+        max_digits=8,
+        decimal_places=4,
+        validators=[MinValueValidator(Decimal("0.0001")), MaxValueValidator(Decimal("1000"))],
+    )
+    effective_date = models.DateField(
+        unique=True,
+        error_messages={"unique": "A rate for this effective date already exists."},
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="rates_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-effective_date"]
+
+    def __str__(self):
+        return f"PHP {self.rate_per_kwh} from {self.effective_date}"
+
+    @classmethod
+    def for_date(cls, on_date):
+        """Rate in force on a date: the latest rate effective on or before it."""
+        rate = cls.objects.filter(effective_date__lte=on_date).first()
+        if rate:
+            return rate.rate_per_kwh
+        return Decimal(str(settings.DEFAULT_RATE_PER_KWH))

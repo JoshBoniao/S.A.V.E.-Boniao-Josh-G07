@@ -5,6 +5,9 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from .forms import ApplianceForm
 from .models import Appliance, Category
+from django.utils import timezone
+from .forms import ElectricityRateForm
+from .models import ElectricityRate
 from .permissions import (
     HouseholdAdminRequiredMixin,
     OwnerScopedMixin,
@@ -143,3 +146,52 @@ class ApplianceDeleteView(DeletePageMixin, OwnerScopedMixin, DeleteView):
     delete_label = "Appliance"
     cancel_url = reverse_lazy("appliance_list")
     success_url = reverse_lazy("appliance_list")
+
+class RateListView(QuerystringMixin, HouseholdAdminRequiredMixin, ListView):
+    model = ElectricityRate
+    template_name = "tracker/rate_list.html"
+    paginate_by = 10
+
+    def get_queryset(self):
+        return super().get_queryset().select_related("created_by")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["has_rates"] = ElectricityRate.objects.exists()
+        context["default_rate"] = ElectricityRate.for_date(timezone.localdate())
+        return context
+
+
+class RateFormMixin(FormPageMixin, HouseholdAdminRequiredMixin):
+    model = ElectricityRate
+    form_class = ElectricityRateForm
+    cancel_url = reverse_lazy("rate_list")
+    pass_owner = False
+
+    def get_success_url(self):
+        return reverse("rate_list")
+
+
+class RateCreateView(RateFormMixin, CreateView):
+    page_title = "Add electricity rate"
+    page_intro = "The rate applies to usage on or after the effective date. Past usage records keep the rate they were saved with."
+    submit_label = "Save rate"
+    success_message = "Rate {obj} was added."
+
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        return super().form_valid(form)
+
+
+class RateUpdateView(RateFormMixin, UpdateView):
+    page_title = "Edit electricity rate"
+    page_intro = "Existing usage records keep the rate they were saved with. Re-save a record to apply a new rate."
+    submit_label = "Save changes"
+    success_message = "Rate {obj} was updated."
+
+
+class RateDeleteView(DeletePageMixin, HouseholdAdminRequiredMixin, DeleteView):
+    model = ElectricityRate
+    delete_label = "Rate"
+    cancel_url = reverse_lazy("rate_list")
+    success_url = reverse_lazy("rate_list")
