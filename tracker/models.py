@@ -78,3 +78,50 @@ class ElectricityRate(models.Model):
         if rate:
             return rate.rate_per_kwh
         return Decimal(str(settings.DEFAULT_RATE_PER_KWH))
+    
+
+class UsageRecord(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="usage_records"
+    )
+    appliance = models.ForeignKey(
+        Appliance, on_delete=models.CASCADE, related_name="usage_records"
+    )
+    usage_date = models.DateField(default=timezone.localdate)
+    hours_used = models.DecimalField(
+        max_digits=4,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(Decimal("24"))],
+    )
+
+    kwh = models.DecimalField(max_digits=10, decimal_places=4, editable=False)
+    rate_applied = models.DecimalField(max_digits=8, decimal_places=4, editable=False)
+    cost = models.DecimalField(max_digits=12, decimal_places=2, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-usage_date", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["appliance", "usage_date"],
+                name="one_usage_record_per_appliance_per_day",
+                violation_error_message=(
+                    "This appliance already has a usage record for that date. "
+                    "Edit that record instead."
+                ),
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.appliance} on {self.usage_date}"
+
+    def save(self, *args, **kwargs):
+        self.rate_applied = ElectricityRate.for_date(self.usage_date)
+        self.kwh = (self.appliance.power_watts * self.hours_used / Decimal(1000)).quantize(
+            Decimal("0.0001"), rounding=ROUND_HALF_UP
+        )
+        self.cost = (self.kwh * self.rate_applied).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        super().save(*args, **kwargs)

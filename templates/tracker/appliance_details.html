@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}S.A.V.E. - {{ object.name }}{% endblock %}
+{% block page_class %}page-top{% endblock %}
+
+{% block content %}
+<section class="container">
+    <div class="page-head">
+        <div>
+            <h2 class="panel-title">{{ object.name }}</h2>
+            <p class="panel-sub">{{ object.category.name }} &middot; {{ object.power_watts|floatformat:"-2g" }} W{% if user.is_household_admin %} &middot; owned by {{ object.owner.username }}{% endif %}</p>
+        </div>
+        <div class="btn-row">
+            <a class="btn btn-primary" href="{% url 'usage_create' %}?appliance={{ object.pk }}">Log usage</a>
+            <a class="btn btn-outline" href="{% url 'appliance_update' object.pk %}">Edit</a>
+            <a class="btn btn-quiet" href="{% url 'appliance_list' %}">Back</a>
+        </div>
+    </div>
+
+    <div class="stats">
+        <div class="stat"><span>Total energy</span><strong>{{ totals.kwh|default:0|floatformat:"2g" }} kWh</strong></div>
+        <div class="stat"><span>Total cost</span><strong>₱{{ totals.cost|default:0|floatformat:"2g" }}</strong></div>
+        <div class="stat"><span>Usage records</span><strong>{{ totals.records }}</strong></div>
+    </div>
+
+    <h3 class="section-title">Recent usage</h3>
+    <div class="card table-card">
+        {% if recent_usage %}
+        <div class="table-scroll">
+            <table class="table">
+                <thead><tr><th>Date</th><th class="num">Hours</th><th class="num">kWh</th><th class="num">Rate</th><th class="num">Cost</th></tr></thead>
+                <tbody>
+                {% for r in recent_usage %}
+                    <tr>
+                        <td>{{ r.usage_date|date:"M d, Y" }}</td>
+                        <td class="num">{{ r.hours_used|floatformat:"-2" }}</td>
+                        <td class="num">{{ r.kwh|floatformat:"2g" }}</td>
+                        <td class="num">₱{{ r.rate_applied|floatformat:"2g" }}</td>
+                        <td class="num">₱{{ r.cost|floatformat:"2g" }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="empty">No usage logged for this appliance yet.</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

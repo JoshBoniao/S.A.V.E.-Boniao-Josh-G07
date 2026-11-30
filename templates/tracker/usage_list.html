@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}S.A.V.E. - Usage{% endblock %}
+{% block page_class %}page-top{% endblock %}
+
+{% block content %}
+<section class="container">
+    <div class="page-head">
+        <div>
+            <h2 class="panel-title">Usage records</h2>
+            <p class="panel-sub">Daily hours of use, with the kWh and cost calculated for each record.</p>
+        </div>
+        <a class="btn btn-primary" href="{% url 'usage_create' %}">Log usage</a>
+    </div>
+
+    <form method="get" class="toolbar">
+        {% for field in filter_form %}
+            <div class="field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+            </div>
+        {% endfor %}
+        <button class="btn btn-outline" type="submit">Filter</button>
+        {% if request.GET %}<a class="btn btn-quiet" href="{% url 'usage_list' %}">Clear</a>{% endif %}
+    </form>
+    {% if filter_form.errors %}<div class="alert" role="alert">{% for e in filter_form.non_field_errors %}{{ e }} {% endfor %}{% for f in filter_form %}{% for e in f.errors %}{{ f.label }}: {{ e }} {% endfor %}{% endfor %}</div>{% endif %}
+
+    <div class="stats">
+        <div class="stat"><span>Energy</span><strong>{{ totals.kwh|default:0|floatformat:"2g" }} kWh</strong></div>
+        <div class="stat"><span>Cost</span><strong>₱{{ totals.cost|default:0|floatformat:"2g" }}</strong></div>
+        <div class="stat"><span>Records</span><strong>{{ totals.records }}</strong></div>
+    </div>
+
+    <div class="card table-card">
+        {% if object_list %}
+        <div class="table-scroll">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Date</th><th>Appliance</th><th>Category</th>
+                        <th class="num">Hours</th><th class="num">kWh</th><th class="num">Cost</th>
+                        {% if show_owner %}<th>User</th>{% endif %}
+                        <th class="actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for r in object_list %}
+                    <tr>
+                        <td>{{ r.usage_date|date:"M d, Y" }}</td>
+                        <td><a href="{% url 'appliance_detail' r.appliance_id %}">{{ r.appliance.name }}</a></td>
+                        <td>{{ r.appliance.category.name }}</td>
+                        <td class="num">{{ r.hours_used|floatformat:"-2" }}</td>
+                        <td class="num">{{ r.kwh|floatformat:"2g" }}</td>
+                        <td class="num">₱{{ r.cost|floatformat:"2g" }}</td>
+                        {% if show_owner %}<td>{{ r.user.username }}</td>{% endif %}
+                        <td class="actions">
+                            <a href="{% url 'usage_update' r.pk %}">Edit</a>
+                            <a class="danger" href="{% url 'usage_delete' r.pk %}">Delete</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="empty">{% if request.GET %}No usage records match your filters.{% else %}No usage logged yet. Log how long an appliance ran to see its kWh and cost.{% endif %}</p>
+        {% endif %}
+    </div>
+    {% include "partials/_pagination.html" %}
+</section>
+{% endblock %}

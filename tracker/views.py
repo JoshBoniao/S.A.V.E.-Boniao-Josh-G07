@@ -3,11 +3,11 @@ from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 from django.urls import reverse, reverse_lazy
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from .forms import ApplianceForm
-from .models import Appliance, Category
+from .forms import ApplianceForm, ElectricityRateForm, UsageFilterForm, UsageRecordForm
+from .models import Appliance, Category, ElectricityRate, UsageRecord
 from django.utils import timezone
-from .forms import ElectricityRateForm
-from .models import ElectricityRate
+from django.db.models import Count, Sum
+from django.views.generic import DetailView
 from .permissions import (
     HouseholdAdminRequiredMixin,
     OwnerScopedMixin,
@@ -146,6 +146,11 @@ class ApplianceDeleteView(DeletePageMixin, OwnerScopedMixin, DeleteView):
     delete_label = "Appliance"
     cancel_url = reverse_lazy("appliance_list")
     success_url = reverse_lazy("appliance_list")
+    def get_warning(self):
+        count = self.object.usage_records.count()
+        if count:
+            return f"this will also delete its {count} usage record{'s' if count != 1 else ''}."
+        return ""
 
 class RateListView(QuerystringMixin, HouseholdAdminRequiredMixin, ListView):
     model = ElectricityRate
@@ -195,3 +200,105 @@ class RateDeleteView(DeletePageMixin, HouseholdAdminRequiredMixin, DeleteView):
     delete_label = "Rate"
     cancel_url = reverse_lazy("rate_list")
     success_url = reverse_lazy("rate_list")
+
+class ApplianceDetailView(OwnerScopedMixin, DetailView):
+    model = Appliance
+    template_name = "tracker/appliance_detail.html"
+
+    def get_queryset(self):
+        return super().get_queryset().select_related("category", "owner")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        usage = self.object.usage_records.all()
+        context["totals"] = usage.aggregate(
+            kwh=Sum("kwh"), cost=Sum("cost"), records=Count("id")
+        )
+        context["recent_usage"] = usage[:10]
+        return context
+
+
+class UsageListView(QuerystringMixin, OwnerScopedMixin, ListView):
+    model = UsageRecord
+    owner_field = "user"
+    template_name = "tracker/usage_list.html"
+    paginate_by = 10
+
+    def get_queryset(self):
+        queryset = super().get_queryset().select_related("appliance", "appliance__category", "user")
+        self.filter_form = UsageFilterForm(self.request.GET or None)
+        if self.filter_form.is_valid():
+            data = self.filter_form.cleaned_data
+            if data.get("q"):
+                queryset = queryset.filter(appliance__name__icontains=data["q"].strip())
+            if data.get("category"):
+                queryset = queryset.filter(appliance__category=data["category"])
+            if data.get("date_from"):
+                queryset = queryset.filter(usage_date__gte=data["date_from"])
+            if data.get("date_to"):
+                queryset = queryset.filter(usage_date__lte=data["date_to"])
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["filter_form"] = self.filter_form
+        context["totals"] = self.object_list.aggregate(
+            kwh=Sum("kwh"), cost=Sum("cost"), records=Count("id")
+        )
+        return context
+
+
+class UsageCreateView(FormPageMixin, LoginRequiredMixin, CreateView):
+    model = UsageRecord
+    form_class = UsageRecordForm
+    owner_attr = "user"
+    page_title = "Log usage"
+    page_intro = "Enter how many hours the appliance ran. kWh and cost are calculated for you."
+    submit_label = "Save usage"
+    cancel_url = reverse_lazy("usage_list")
+    success_message = "Usage for “{obj}” was saved."
+
+    def get_initial(self):
+        initial = super().get_initial()
+        appliance_id = self.request.GET.get("appliance", "")
+        if appliance_id.isdigit():
+            initial["appliance"] = appliance_id
+        return initial
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if not Appliance.objects.filter(owner=self.request.user).exists():
+            context["notice"] = "You need at least one appliance before you can log usage."
+            context["notice_url"] = reverse("appliance_create")
+            context["notice_link"] = "Add an appliance"
+        return context
+
+    def form_valid(self, form):
+        form.instance.user = self.request.user
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse("usage_list")
+
+
+class UsageUpdateView(FormPageMixin, OwnerScopedMixin, UpdateView):
+    model = UsageRecord
+    owner_field = "user"
+    owner_attr = "user"
+    form_class = UsageRecordForm
+    page_title = "Edit usage"
+    page_intro = "kWh and cost are recalculated using the rate in force on the date used."
+    submit_label = "Save changes"
+    cancel_url = reverse_lazy("usage_list")
+    success_message = "Usage for “{obj}” was updated."
+
+    def get_success_url(self):
+        return reverse("usage_list")
+
+
+class UsageDeleteView(DeletePageMixin, OwnerScopedMixin, DeleteView):
+    model = UsageRecord
+    owner_field = "user"
+    delete_label = "Usage record"
+    cancel_url = reverse_lazy("usage_list")
+    success_url = reverse_lazy("usage_list")
