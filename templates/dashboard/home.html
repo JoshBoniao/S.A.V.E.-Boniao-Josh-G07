@@ -1,22 +1,157 @@
-{% extends "base.html" %} {% block title %}S.A.V.E. - Dashboard{% endblock %} 
+{% extends "base.html" %} 
+{% block title %}S.A.V.E. - Dashboard{% endblock %} 
+{% block page_class %}page-top{% endblock %}
 {% block content %}
-<section class="welcome">
-  <h2 class="panel-title">
-    Welcome, {{ user.first_name|default:user.username }}
-  </h2>
-  <dl class="facts">
-    <div>
-      <dt>Role</dt>
-      <dd>{{ user.get_role_display }}</dd>
+<section class="container">
+    <div class="page-head">
+        <div>
+            <h2 class="panel-title">Welcome, {{ user.first_name|default:user.username }}</h2>
+            <p class="panel-sub">{{ user.get_role_display }}{% if user.household_name %} &middot; {{ user.household_name }}{% endif %} &middot; {{ today|date:"l, F j, Y" }}</p>
+        </div>
+        <div class="btn-row">
+            <a class="btn btn-primary" href="{% url 'usage_create' %}">Log usage</a>
+            <a class="btn btn-outline" href="{% url 'appliance_create' %}">Add appliance</a>
+        </div>
     </div>
-    <div>
-      <dt>Household</dt>
-      <dd>{{ user.household_name|default:"Not set" }}</dd>
+
+    {% if not has_rates %}
+        <div class="alert" role="alert">
+            No electricity rate has been set yet, so costs use the default ₱{{ current_rate|floatformat:2 }} per kWh.
+            {% if is_admin %}<a href="{% url 'rate_create' %}">Add a rate</a>{% else %}Ask a household administrator to set the rate.{% endif %}
+        </div>
+    {% endif %}
+    {% if missing_today %}
+        <div class="flash flash-info">You haven’t logged any usage today. <a href="{% url 'usage_create' %}">Log today’s usage</a> to keep your totals accurate.</div>
+    {% endif %}
+
+    <h3 class="section-title">Spending{% if is_admin %} &ndash; all households{% endif %}</h3>
+    <div class="stats">
+        <div class="stat">
+            <span>Today</span>
+            <strong>₱{{ today_total.cost|floatformat:"2g" }}</strong>
+            <small>{{ today_total.kwh|floatformat:"2g" }} kWh</small>
+            <em class="delta delta-{{ today_delta.direction }}">{{ today_delta.text }}</em>
+        </div>
+        <div class="stat">
+            <span>This month ({{ month_label }})</span>
+            <strong>₱{{ month_total.cost|floatformat:"2g" }}</strong>
+            <small>{{ month_total.kwh|floatformat:"2g" }} kWh</small>
+            <em class="delta delta-{{ month_delta.direction }}">{{ month_delta.text }}</em>
+        </div>
+        <div class="stat">
+            <span>This year ({{ year_label }})</span>
+            <strong>₱{{ year_total.cost|floatformat:"2g" }}</strong>
+            <small>{{ year_total.kwh|floatformat:"2g" }} kWh</small>
+            <em class="delta delta-{{ year_delta.direction }}">{{ year_delta.text }}</em>
+        </div>
+        <div class="stat">
+            <span>Projected for {{ month_label }}</span>
+            <strong>₱{{ projected|floatformat:"2g" }}</strong>
+            <small>₱{{ average_daily|floatformat:"2g" }} per day so far</small>
+            <em class="delta delta-none">Rate: ₱{{ current_rate|floatformat:"2g" }}/kWh</em>
+        </div>
     </div>
-    <div>
-      <dt>Last login</dt>
-      <dd>{{ user.last_login|date:"M d, Y" }}</dd>
+
+    {% if insights %}
+    <div class="card panel-card insights">
+        <h3 class="card-title">At a glance</h3>
+        <ul>
+            {% for line in insights %}<li>{{ line }}</li>{% endfor %}
+        </ul>
     </div>
-  </dl>
+    {% endif %}
+
+    <div class="grid-2">
+        <div class="card panel-card">
+            <h3 class="card-title">Daily spending <small>last 30 days</small></h3>
+            {% include "partials/_bar_chart.html" with items=daily_bars peak=daily_peak chart_label="Daily spending for the last 30 days" %}
+        </div>
+        <div class="card panel-card">
+            <h3 class="card-title">Monthly spending <small>last 12 months</small></h3>
+            {% include "partials/_bar_chart.html" with items=monthly_bars peak=monthly_peak chart_label="Monthly spending for the last 12 months" %}
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card panel-card">
+            <h3 class="card-title">Spending by category <small>{{ month_label }}</small></h3>
+            {% include "partials/_breakdown.html" with rows=by_category empty_text="No usage this month yet." %}
+        </div>
+        <div class="card panel-card">
+            <h3 class="card-title">Top appliances <small>{{ month_label }}</small></h3>
+            {% include "partials/_breakdown.html" with rows=by_appliance empty_text="No usage this month yet." show_owner=is_admin %}
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card panel-card">
+            <h3 class="card-title">Yearly spending</h3>
+            {% if yearly %}
+            <table class="table compact">
+                <thead><tr><th>Year</th><th class="num">Records</th><th class="num">kWh</th><th class="num">Cost</th></tr></thead>
+                <tbody>
+                {% for row in yearly %}
+                    <tr>
+                        <td>{{ row.period|date:"Y" }}</td>
+                        <td class="num">{{ row.records }}</td>
+                        <td class="num">{{ row.kwh|floatformat:"2g" }}</td>
+                        <td class="num">₱{{ row.cost|floatformat:"2g" }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+                <p class="empty">No usage logged yet.</p>
+            {% endif %}
+        </div>
+        <div class="card panel-card">
+            <h3 class="card-title">{% if is_admin %}System overview{% else %}Your household{% endif %}</h3>
+            <dl class="facts">
+                {% if is_admin %}
+                <div><dt>Users</dt><dd>{{ user_count }}</dd></div>
+                <div><dt>Active this month</dt><dd>{{ active_users }}</dd></div>
+                {% endif %}
+                <div><dt>Appliances</dt><dd>{{ appliance_count }}</dd></div>
+                <div><dt>Usage records</dt><dd>{{ record_count }}</dd></div>
+                <div><dt>Days with usage this month</dt><dd>{{ days_logged }} of {{ today.day }}</dd></div>
+            </dl>
+            {% if is_admin %}
+            <p class="more flush"><a href="{% url 'rate_list' %}">Manage rates</a> &middot; <a href="{% url 'user_list' %}">View users</a></p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if is_admin %}
+    <div class="card panel-card">
+        <h3 class="card-title">Highest-spending households <small>{{ month_label }}</small></h3>
+        {% include "partials/_breakdown.html" with rows=top_users empty_text="No usage this month yet." %}
+    </div>
+    {% endif %}
+
+    <h3 class="section-title">Recent usage</h3>
+    <div class="card table-card">
+        {% if recent %}
+        <div class="table-scroll">
+            <table class="table">
+                <thead><tr><th>Date</th><th>Appliance</th>{% if is_admin %}<th>User</th>{% endif %}<th class="num">Hours</th><th class="num">kWh</th><th class="num">Cost</th></tr></thead>
+                <tbody>
+                {% for r in recent %}
+                    <tr>
+                        <td>{{ r.usage_date|date:"M d, Y" }}</td>
+                        <td>{{ r.appliance.name }}</td>
+                        {% if is_admin %}<td>{{ r.user.username }}</td>{% endif %}
+                        <td class="num">{{ r.hours_used|floatformat:"-2" }}</td>
+                        <td class="num">{{ r.kwh|floatformat:"2g" }}</td>
+                        <td class="num">₱{{ r.cost|floatformat:"2g" }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="more"><a href="{% url 'usage_list' %}">See all usage</a> &middot; <a href="{% url 'report' %}">View reports</a></p>
+        {% else %}
+            <p class="empty">Nothing logged yet. Add an appliance, then log how long it runs.</p>
+        {% endif %}
+    </div>
 </section>
 {% endblock %}
