@@ -44,7 +44,7 @@
                 <div><dt>Estimated cost</dt><dd>₱{{ total_cost|floatformat:"2g" }}</dd></div>
             </dl>
             {% if user.is_household_admin %}
-            <p class="more flush">You are an administrator: you can manage <a href="{% url 'rate_list' %}">rates</a> and view <a href="{% url 'user_list' %}">users</a>.</p>
+            <p class="more flush">You are an administrator: you can manage <a href="{% url 'rate_list' %}">rates</a>.</p>
             {% endif %}
         </div>
     </div>
