@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}S.A.V.E. - Reports{% endblock %}
+{% block page_class %}page-top{% endblock %}
+{% block content %}
+<section class="container">
+  <div class="page-head">
+    <div>
+      <h2 class="panel-title">Consumption and cost report</h2>
+      <p class="panel-sub">{% if show_owner %}All households combined.{% else %}Your household’s electricity use and estimated cost.{% endif %}</p>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Report period">
+    {% for key, label in periods %}
+      <a href="?period={{ key }}{% if querystring %}&{{ querystring }}{% endif %}" {% if key == period %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  <form method="get" class="toolbar">
+    <input type="hidden" name="period" value="{{ period }}">
+    {% for field in filter_form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+      </div>
+    {% endfor %}
+    <button class="btn btn-outline" type="submit">Apply</button>
+    <a class="btn btn-quiet" href="?period={{ period }}">Clear</a>
+  </form>
+  {% if filter_form.errors %}<div class="alert" role="alert">{% for e in filter_form.non_field_errors %}{{ e }} {% endfor %}{% for f in filter_form %}{% for e in f.errors %}{{ f.label }}: {{ e }} {% endfor %}{% endfor %}</div>{% endif %}
+
+  <div class="stats">
+    <div class="stat"><span>Total energy</span><strong>{{ totals.kwh|default:0|floatformat:"2g" }} kWh</strong></div>
+    <div class="stat"><span>Total cost</span><strong>₱{{ totals.cost|default:0|floatformat:"2g" }}</strong></div>
+    <div class="stat"><span>Usage records</span><strong>{{ totals.records }}</strong></div>
+  </div>
+
+  <h3 class="section-title">{{ period_label }} summary</h3>
+  <div class="card table-card">
+    {% if rows %}
+    <div class="table-scroll">
+      <table class="table">
+        <thead><tr><th>Period</th><th class="num">Records</th><th class="num">kWh</th><th class="num">Cost</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>{{ row.period|date:date_format }}</td>
+            <td class="num">{{ row.records }}</td>
+            <td class="num">{{ row.kwh|floatformat:"2g" }}</td>
+            <td class="num">₱{{ row.cost|floatformat:"2g" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="empty">No usage in this range yet. Log usage to see your report.</p>
+    {% endif %}
+  </div>
+
+  <h3 class="section-title">By appliance</h3>
+  <div class="card table-card">
+    {% if by_appliance %}
+    <div class="table-scroll">
+      <table class="table">
+        <thead><tr><th>Appliance</th><th>Category</th>{% if show_owner %}<th>User</th>{% endif %}<th class="num">kWh</th><th class="num">Cost</th><th class="num">Share of cost</th></tr></thead>
+        <tbody>
+          {% for item in by_appliance %}
+          <tr>
+            <td>{{ item.appliance__name }}</td>
+            <td>{{ item.appliance__category__name }}</td>
+            {% if show_owner %}<td>{{ item.user__username }}</td>{% endif %}
+            <td class="num">{{ item.kwh|floatformat:"2g" }}</td>
+            <td class="num">₱{{ item.cost|floatformat:"2g" }}</td>
+            <td class="num share"><span class="bar" style="--w: {{ item.share|floatformat:0 }}%"></span>{{ item.share|floatformat:0 }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="empty">Nothing to compare yet.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

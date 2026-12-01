@@ -108,3 +108,23 @@ class StyledPasswordChangeForm(PasswordChangeForm):
         }
         for name, field in self.fields.items():
             field.widget.attrs.update({"class": "field-input", "autocomplete": autocomplete[name]})
+
+
+class NameForm(forms.ModelForm):
+    """Used by the profile popup to change first and last name."""
+
+    class Meta:
+        model = CustomUser
+        fields = ("first_name", "last_name")
+        labels = {"first_name": "First name", "last_name": "Last name"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["first_name"].required = True
+        self.fields["last_name"].required = True
+
+    def clean_first_name(self):
+        return " ".join(self.cleaned_data["first_name"].split())
+
+    def clean_last_name(self):
+        return " ".join(self.cleaned_data["last_name"].split())

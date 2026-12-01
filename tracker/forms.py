@@ -101,3 +101,10 @@ class UsageFilterForm(StyledFormMixin, forms.Form):
         if start and end and start > end:
             raise forms.ValidationError("“From” must be on or before “To”.")
         return cleaned
+
+class ReportFilterForm(UsageFilterForm):
+    """Same date filters as the usage list, without the text search."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        del self.fields["q"]
