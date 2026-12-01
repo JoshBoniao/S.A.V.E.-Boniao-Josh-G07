@@ -315,3 +315,7 @@ a.stat-link:hover { background: var(--sky-50); }
 @media (max-width: 760px) {
     .mainnav { order: 3; width: 100%; margin: 0; }
 }
+
+/* ===== "Hi, name" link to the profile page ===== */
+a.topbar-greeting { padding: 8px 10px; border-radius: 8px; font-weight: 500; color: var(--gray-800); text-decoration: none; }
+a.topbar-greeting:hover { background: var(--sky-50); color: var(--sky-800); text-decoration: underline; }
