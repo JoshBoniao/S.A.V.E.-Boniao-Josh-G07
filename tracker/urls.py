@@ -15,4 +15,5 @@ urlpatterns = [
     path("usage/new/", views.UsageCreateView.as_view(), name="usage_create"),
     path("usage/<int:pk>/edit/", views.UsageUpdateView.as_view(), name="usage_update"),
     path("usage/<int:pk>/delete/", views.UsageDeleteView.as_view(), name="usage_delete"),
+    path("reports/", views.ReportView.as_view(), name="report"),
 ]

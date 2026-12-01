@@ -3,16 +3,23 @@ from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 from django.urls import reverse, reverse_lazy
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from .forms import ApplianceForm, ElectricityRateForm, UsageFilterForm, UsageRecordForm
+from .forms import ApplianceForm, ElectricityRateForm, UsageFilterForm, UsageRecordForm, ReportFilterForm
 from .models import Appliance, Category, ElectricityRate, UsageRecord
 from django.utils import timezone
 from django.db.models import Count, Sum
 from django.views.generic import DetailView
+from decimal import Decimal
+from django.contrib.auth import get_user_model
+from django.db.models import DecimalField, F, OuterRef, Subquery
+from django.db.models.functions import Coalesce, TruncMonth, TruncYear
+from django.views.generic import TemplateView
 from .permissions import (
     HouseholdAdminRequiredMixin,
     OwnerScopedMixin,
     is_household_admin,
 )
+
+User = get_user_model()
 
 class QuerystringMixin:
     """Adds `querystring` (current filters without ?page=) for pagination links."""
@@ -302,3 +309,169 @@ class UsageDeleteView(DeletePageMixin, OwnerScopedMixin, DeleteView):
     delete_label = "Usage record"
     cancel_url = reverse_lazy("usage_list")
     success_url = reverse_lazy("usage_list")
+
+class UserListView(QuerystringMixin, HouseholdAdminRequiredMixin, ListView):
+    model = User
+    template_name = "tracker/user_list.html"
+    paginate_by = 15
+
+    def get_queryset(self):
+        money = DecimalField(max_digits=14, decimal_places=4)
+
+        def total(field):
+            return Coalesce(
+                Subquery(
+                    UsageRecord.objects.filter(user=OuterRef("pk"))
+                    .values("user")
+                    .annotate(total=Sum(field))
+                    .values("total"),
+                    output_field=money,
+                ),
+                0,
+                output_field=money,
+            )
+
+        return (
+            super()
+            .get_queryset()
+            .annotate(
+                appliance_count=Count("appliances", distinct=True),
+                total_kwh=total("kwh"),
+                total_cost=total("cost"),
+            )
+            .order_by("username")
+        )
+
+
+class ReportView(LoginRequiredMixin, TemplateView):
+    template_name = "tracker/report.html"
+    PERIODS = {
+        "daily": ("Daily", "M d, Y"),
+        "monthly": ("Monthly", "F Y"),
+        "yearly": ("Yearly", "Y"),
+    }
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        period = self.request.GET.get("period", "monthly")
+        if period not in self.PERIODS:
+            period = "monthly"
+
+        records = UsageRecord.objects.all()
+        if not is_household_admin(self.request.user):
+            records = records.filter(user=self.request.user)
+
+        form = ReportFilterForm(self.request.GET or None)
+        if form.is_valid():
+            if form.cleaned_data.get("category"):
+                records = records.filter(appliance__category=form.cleaned_data["category"])
+            if form.cleaned_data.get("date_from"):
+                records = records.filter(usage_date__gte=form.cleaned_data["date_from"])
+            if form.cleaned_data.get("date_to"):
+                records = records.filter(usage_date__lte=form.cleaned_data["date_to"])
+
+        bucket = {
+            "daily": F("usage_date"),
+            "monthly": TruncMonth("usage_date"),
+            "yearly": TruncYear("usage_date"),
+        }[period]
+        rows = (
+            records.annotate(period=bucket)
+            .values("period")
+            .annotate(kwh=Sum("kwh"), cost=Sum("cost"), records=Count("id"))
+            .order_by("-period")[:366]
+        )
+        by_appliance = list(
+            records.values("appliance_id", "appliance__name", "appliance__category__name", "user__username")
+            .annotate(kwh=Sum("kwh"), cost=Sum("cost"))
+            .order_by("-cost", "appliance__name")
+        )
+        totals = records.aggregate(kwh=Sum("kwh"), cost=Sum("cost"), records=Count("id"))
+        total_cost = totals["cost"] or Decimal(0)
+        for item in by_appliance:
+            item["share"] = (item["cost"] / total_cost * 100) if total_cost else Decimal(0)
+
+        context.update(
+            period=period,
+            periods=[(key, label) for key, (label, _) in self.PERIODS.items()],
+            date_format=self.PERIODS[period][1],
+            period_label=self.PERIODS[period][0],
+            filter_form=form,
+            rows=list(rows),
+            by_appliance=by_appliance,
+            totals=totals,
+            show_owner=is_household_admin(self.request.user),
+            querystring=self._querystring_without("period"),
+        )
+        return context
+
+    def _querystring_without(self, key):
+        params = self.request.GET.copy()
+        params.pop(key, None)
+        return params.urlencode()
+
+class ReportView(LoginRequiredMixin, TemplateView):
+    template_name = "tracker/report.html"
+
+    PERIODS = {
+        "daily": ("Daily", "M d, Y"),
+        "monthly": ("Monthly", "F Y"),
+        "yearly": ("Yearly", "Y"),
+    }
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        period = self.request.GET.get("period", "monthly")
+        if period not in self.PERIODS:
+            period = "monthly"
+
+        records = UsageRecord.objects.all()
+        if not is_household_admin(self.request.user):
+            records = records.filter(user=self.request.user)
+
+        form = ReportFilterForm(self.request.GET or None)
+        if form.is_valid():
+            if form.cleaned_data.get("category"):
+                records = records.filter(appliance__category=form.cleaned_data["category"])
+            if form.cleaned_data.get("date_from"):
+                records = records.filter(usage_date__gte=form.cleaned_data["date_from"])
+            if form.cleaned_data.get("date_to"):
+                records = records.filter(usage_date__lte=form.cleaned_data["date_to"])
+
+        bucket = {
+            "daily": F("usage_date"),
+            "monthly": TruncMonth("usage_date"),
+            "yearly": TruncYear("usage_date"),
+        }[period]
+        rows = (
+            records.annotate(period=bucket)
+            .values("period")
+            .annotate(kwh=Sum("kwh"), cost=Sum("cost"), records=Count("id"))
+            .order_by("-period")[:366]
+        )
+        by_appliance = list(
+            records.values("appliance_id", "appliance__name",
+                           "appliance__category__name", "user__username")
+            .annotate(kwh=Sum("kwh"), cost=Sum("cost"))
+            .order_by("-cost", "appliance__name")
+        )
+        totals = records.aggregate(kwh=Sum("kwh"), cost=Sum("cost"), records=Count("id"))
+        total_cost = totals["cost"] or Decimal(0)
+        for item in by_appliance:
+            item["share"] = (item["cost"] / total_cost * 100) if total_cost else Decimal(0)
+
+        params = self.request.GET.copy()
+        params.pop("period", None)
+        context.update(
+            period=period,
+            periods=[(key, label) for key, (label, _) in self.PERIODS.items()],
+            date_format=self.PERIODS[period][1],
+            period_label=self.PERIODS[period][0],
+            filter_form=form,
+            rows=list(rows),
+            by_appliance=by_appliance,
+            totals=totals,
+            show_owner=is_household_admin(self.request.user),
+            querystring=params.urlencode(),
+        )
+        return context

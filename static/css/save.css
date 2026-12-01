@@ -316,6 +316,9 @@ a.stat-link:hover { background: var(--sky-50); }
     .mainnav { order: 3; width: 100%; margin: 0; }
 }
 
+/* ===== "Hi, name" link to the profile page ===== */
+a.topbar-greeting { padding: 8px 10px; border-radius: 8px; font-weight: 500; color: var(--gray-800); text-decoration: none; }
+a.topbar-greeting:hover { background: var(--sky-50); color: var(--sky-800); text-decoration: underline; }
 /* ===== Profile ===== */
 .profile-head { display: flex; align-items: center; gap: 18px; }
 .avatar { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--sky-700); color: var(--white); font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; letter-spacing: 0.03em; }
