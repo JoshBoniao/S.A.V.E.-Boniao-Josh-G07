@@ -13,3 +13,7 @@ class CustomUser(AbstractUser):
     )
 
     household_name = models.CharField(max_length=100, blank=True, null=True)
+
+    @property 
+    def is_household_admin(self):
+        return self.is_superuser or self.role == self.Role.HOUSEHOLD_ADMIN

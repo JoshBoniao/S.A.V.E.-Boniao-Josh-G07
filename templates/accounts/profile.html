@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}S.A.V.E. - My profile{% endblock %}
+{% block page_class %}page-top{% endblock %}
+
+{% block content %}
+<section class="container">
+    <div class="page-head">
+        <div>
+            <h2 class="panel-title">My profile</h2>
+            <p class="panel-sub">Your account details and activity.</p>
+        </div>
+        <div class="btn-row">
+            <a class="btn btn-primary" href="{% url 'profile_edit' %}">Edit profile</a>
+            <a class="btn btn-outline" href="{% url 'password_change' %}">Change password</a>
+        </div>
+    </div>
+
+    <div class="card panel-card profile-head">
+        <span class="avatar" aria-hidden="true">{{ initials }}</span>
+        <div>
+            <h3 class="profile-name">{{ full_name }}</h3>
+            <p class="profile-meta">@{{ user.username }} <span class="badge">{{ user.get_role_display }}</span></p>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card panel-card">
+            <h3 class="card-title">Account details</h3>
+            <dl class="facts">
+                <div><dt>Username</dt><dd>{{ user.username }}</dd></div>
+                <div><dt>Email</dt><dd>{{ user.email|default:"Not set" }}</dd></div>
+                <div><dt>Household</dt><dd>{{ user.household_name|default:"Not set" }}</dd></div>
+                <div><dt>Role</dt><dd>{{ user.get_role_display }}</dd></div>
+                <div><dt>Member since</dt><dd>{{ user.date_joined|date:"M d, Y" }}</dd></div>
+                <div><dt>Last login</dt><dd>{{ user.last_login|date:"M d, Y"|default:"This session" }}</dd></div>
+            </dl>
+        </div>
+        <div class="card panel-card">
+            <h3 class="card-title">Your activity</h3>
+            <dl class="facts">
+                <div><dt>Appliances</dt><dd>{{ appliance_count }}</dd></div>
+                <div><dt>Usage records</dt><dd>{{ record_count }}</dd></div>
+                <div><dt>Energy logged</dt><dd>{{ total_kwh|floatformat:"2g" }} kWh</dd></div>
+                <div><dt>Estimated cost</dt><dd>₱{{ total_cost|floatformat:"2g" }}</dd></div>
+            </dl>
+            {% if user.is_household_admin %}
+            <p class="more flush">You are an administrator: you can manage <a href="{% url 'rate_list' %}">rates</a> and view <a href="{% url 'user_list' %}">users</a>.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

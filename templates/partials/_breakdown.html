@@ -1,0 +1,15 @@
+{% if rows %}
+<ul class="breakdown">
+    {% for row in rows %}
+    <li>
+        <div class="breakdown-head">
+            <span class="breakdown-name">{{ row.name }}{% if row.sub %} <small>{{ row.sub }}</small>{% endif %}{% if show_owner and row.owner %} <small>{{ row.owner }}</small>{% endif %}</span>
+            <span class="breakdown-value">₱{{ row.cost|floatformat:"2g" }} <small>{{ row.share|floatformat:0 }}%</small></span>
+        </div>
+        <span class="breakdown-track"><span class="breakdown-fill" style="--w: {{ row.share|floatformat:0 }}%"></span></span>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{{ empty_text }}</p>
+{% endif %}
