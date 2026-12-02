@@ -37,6 +37,7 @@ load_dotenv(BASE_DIR / '.env')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False').strip().lower() in ('1', 'true', 'yes')
 
+
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('SECRET_KEY')
 if not SECRET_KEY:
@@ -97,7 +98,6 @@ WSGI_APPLICATION = 'save.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-
 DATABASES = {
     'default': dj_database_url.config(
         env='DATABASE_URL',
@@ -107,6 +107,16 @@ DATABASES = {
     )
 }
 
+# Every request runs in one transaction: a failed request saves nothing half-done.
+DATABASES['default']['ATOMIC_REQUESTS'] = True
+
+# Production-only switches, turned on from .env when the site is served over HTTPS.
+if os.getenv('HTTPS_ONLY', 'False').strip().lower() in ('1', 'true', 'yes'):
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 3600
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators

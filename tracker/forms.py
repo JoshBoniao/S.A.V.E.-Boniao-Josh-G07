@@ -80,6 +80,8 @@ class UsageRecordForm(StyledFormMixin, forms.ModelForm):
         usage_date = self.cleaned_data["usage_date"]
         if usage_date > timezone.localdate():
             raise forms.ValidationError("The date cannot be in the future.")
+        if ElectricityRate.get_for_date(usage_date) is None:
+            raise forms.ValidationError("No electricity rate is in force for this date.")
         return usage_date
 
 
