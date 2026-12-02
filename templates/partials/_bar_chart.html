@@ -1,0 +1,11 @@
+<div class="chart" role="img" aria-label="{{ chart_label }}. Highest: ₱{{ peak|floatformat:'2g' }}.">
+    <div class="chart-peak">₱{{ peak|floatformat:"0g" }}</div>
+    <div class="chart-bars">
+        {% for item in items %}
+        <div class="chart-col" title="{{ item.label }}: ₱{{ item.cost|floatformat:'2g' }} &middot; {{ item.kwh|floatformat:'2g' }} kWh">
+            <span class="chart-track"><span class="chart-bar{% if item.is_current %} is-current{% endif %}" style="--h: {{ item.pct|stringformat:'.1f' }}%"></span></span>
+            <span class="chart-label">{% if item.show_label %}{{ item.short }}{% endif %}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
