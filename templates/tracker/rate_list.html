@@ -13,7 +13,7 @@
     </div>
 
     {% if not has_rates %}
-        <div class="alert" role="alert">No rate has been set yet. Usage is currently costed at the default ₱{{ default_rate|floatformat:2 }} per kWh.</div>
+        <div class="alert" role="alert">No rate has been set yet, so usage cannot be saved. Add the per-kWh rate from your electricity bill below.</div>
     {% endif %}
 
     <div class="card table-card">

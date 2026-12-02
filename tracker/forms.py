@@ -67,11 +67,19 @@ class UsageRecordForm(StyledFormMixin, forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args, owner=None, **kwargs):
+    def __init__(self, *args, owner=None, all_households=False, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["appliance"].queryset = Appliance.objects.filter(owner=owner).select_related(
-            "category"
-        )
+        if all_households:
+            self.fields["appliance"].queryset = Appliance.objects.select_related(
+                "category", "owner"
+            ).order_by("owner__username", "name")
+            self.fields["appliance"].label_from_instance = (
+                lambda a: f"{a.name} ({a.owner.username})"
+            )
+        else:
+            self.fields["appliance"].queryset = Appliance.objects.filter(
+                owner=owner
+            ).select_related("category")
         self.fields["appliance"].empty_label = "Choose an appliance"
         self.fields["usage_date"].widget.attrs["max"] = timezone.localdate().isoformat()
         self.style_fields()
@@ -80,6 +88,8 @@ class UsageRecordForm(StyledFormMixin, forms.ModelForm):
         usage_date = self.cleaned_data["usage_date"]
         if usage_date > timezone.localdate():
             raise forms.ValidationError("The date cannot be in the future.")
+        if ElectricityRate.get_for_date(usage_date) is None:
+            raise forms.ValidationError("No electricity rate is in force for this date.")
         return usage_date
 
 

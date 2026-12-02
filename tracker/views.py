@@ -8,11 +8,13 @@ from .models import Appliance, Category, ElectricityRate, UsageRecord
 from django.utils import timezone
 from django.db.models import Count, Sum
 from django.views.generic import DetailView
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from django.contrib.auth import get_user_model
 from django.db.models import DecimalField, F, OuterRef, Subquery
 from django.db.models.functions import Coalesce, TruncMonth, TruncYear
 from django.views.generic import TemplateView
+from django.db import transaction
+
 from .permissions import (
     HouseholdAdminRequiredMixin,
     OwnerScopedMixin,
@@ -102,7 +104,7 @@ class ApplianceListView(QuerystringMixin, OwnerScopedMixin, ListView):
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related("category", "owner")
-        query = self.request.GET.get("q", "").strip()
+        query = self.request.GET.get("q", "").replace("\x00", "").strip()
         category = self.request.GET.get("category", "")
         if query:
             queryset = queryset.filter(name__icontains=query)
@@ -139,11 +141,41 @@ class ApplianceUpdateView(FormPageMixin, OwnerScopedMixin, UpdateView):
     model = Appliance
     form_class = ApplianceForm
     page_title = "Edit appliance"
-    page_intro = "Changing the power rating affects new usage records only; past records keep their saved kWh and cost."
-    submit_label = "Save changes"
+    page_intro = ("Changing the power rating also recalculates this "
+                  "appliance's saved kWh and cost. Each record keeps its rate.")
     cancel_url = reverse_lazy("appliance_list")
     success_message = "Appliance “{obj}” was updated."
 
+    def form_valid(self, form):
+        watts_changed = "power_watts" in form.changed_data
+        with transaction.atomic():
+            response = super().form_valid(form)
+            count = self.object.recalculate_usage() if watts_changed else 0
+        if count:
+            messages.info(
+                self.request,
+                f"{count} saved usage record{'s were' if count != 1 else ' was'} "
+                "recalculated with the new power rating.",
+            )
+        return response
+
+    def recalculate_usage(self):
+        records = list(self.usage_records.all())
+        updated_count = 0
+        for record in records:
+            kwh = (
+                Decimal(self.power_watts) * Decimal(record.hours_used) / Decimal("1000")
+            ).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+            cost = (kwh * record.rate_applied).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            record.kwh = kwh
+            record.cost = cost
+            record.save(update_fields=["kwh", "cost"])
+            updated_count += 1
+
+        return updated_count
+    
     def get_success_url(self):
         return reverse("appliance_list")
 
@@ -280,8 +312,13 @@ class UsageCreateView(FormPageMixin, LoginRequiredMixin, CreateView):
             context["notice_link"] = "Add an appliance"
         return context
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["all_households"] = is_household_admin(self.request.user)
+        return kwargs
+        
     def form_valid(self, form):
-        form.instance.user = self.request.user
+        form.instance.user = form.cleaned_data["appliance"].owner
         return super().form_valid(form)
 
     def get_success_url(self):
@@ -410,68 +447,3 @@ class ReportView(LoginRequiredMixin, TemplateView):
         params.pop(key, None)
         return params.urlencode()
 
-class ReportView(LoginRequiredMixin, TemplateView):
-    template_name = "tracker/report.html"
-
-    PERIODS = {
-        "daily": ("Daily", "M d, Y"),
-        "monthly": ("Monthly", "F Y"),
-        "yearly": ("Yearly", "Y"),
-    }
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        period = self.request.GET.get("period", "monthly")
-        if period not in self.PERIODS:
-            period = "monthly"
-
-        records = UsageRecord.objects.all()
-        if not is_household_admin(self.request.user):
-            records = records.filter(user=self.request.user)
-
-        form = ReportFilterForm(self.request.GET or None)
-        if form.is_valid():
-            if form.cleaned_data.get("category"):
-                records = records.filter(appliance__category=form.cleaned_data["category"])
-            if form.cleaned_data.get("date_from"):
-                records = records.filter(usage_date__gte=form.cleaned_data["date_from"])
-            if form.cleaned_data.get("date_to"):
-                records = records.filter(usage_date__lte=form.cleaned_data["date_to"])
-
-        bucket = {
-            "daily": F("usage_date"),
-            "monthly": TruncMonth("usage_date"),
-            "yearly": TruncYear("usage_date"),
-        }[period]
-        rows = (
-            records.annotate(period=bucket)
-            .values("period")
-            .annotate(kwh=Sum("kwh"), cost=Sum("cost"), records=Count("id"))
-            .order_by("-period")[:366]
-        )
-        by_appliance = list(
-            records.values("appliance_id", "appliance__name",
-                           "appliance__category__name", "user__username")
-            .annotate(kwh=Sum("kwh"), cost=Sum("cost"))
-            .order_by("-cost", "appliance__name")
-        )
-        totals = records.aggregate(kwh=Sum("kwh"), cost=Sum("cost"), records=Count("id"))
-        total_cost = totals["cost"] or Decimal(0)
-        for item in by_appliance:
-            item["share"] = (item["cost"] / total_cost * 100) if total_cost else Decimal(0)
-
-        params = self.request.GET.copy()
-        params.pop("period", None)
-        context.update(
-            period=period,
-            periods=[(key, label) for key, (label, _) in self.PERIODS.items()],
-            date_format=self.PERIODS[period][1],
-            period_label=self.PERIODS[period][0],
-            filter_form=form,
-            rows=list(rows),
-            by_appliance=by_appliance,
-            totals=totals,
-            show_owner=is_household_admin(self.request.user),
-            querystring=params.urlencode(),
-        )
-        return context

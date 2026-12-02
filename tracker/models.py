@@ -1,10 +1,11 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, ValidationError
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
+
 
 
 class Category(models.Model):
@@ -40,11 +41,29 @@ class Appliance(models.Model):
         constraints = [
             models.UniqueConstraint(
                 Lower("name"), "owner", name="unique_appliance_name_per_owner"
-            )
+            ),
+        models.CheckConstraint(
+                condition=models.Q(
+                    power_watts__gte=Decimal("0.01"),
+                    power_watts__lte=Decimal("100000"),
+                ),
+                name="appliance_power_between_0_01_and_100000",
+                violation_error_message="Power rating must be between 0.01 and 100,000 W.",
+            ),
         ]
 
     def __str__(self):
         return self.name
+    
+    def recalculate_usage(self):
+        """Recalculate saved kWh and cost after the power rating changes.
+        Each record keeps the rate it was saved with."""
+        records = list(self.usage_records.all())
+        for record in records:
+            record.appliance = self
+            record.calculate(keep_rate=True)
+        UsageRecord.objects.bulk_update(records, ["kwh", "cost"])
+        return len(records)
 
 class ElectricityRate(models.Model):
     rate_per_kwh = models.DecimalField(
@@ -64,12 +83,26 @@ class ElectricityRate(models.Model):
         related_name="rates_created",
     )
     created_at = models.DateTimeField(auto_now_add=True)
-
+    @classmethod
+    def get_for_date(cls, on_date):
+        """Return the latest rate effective on or before on_date, or None."""
+        return cls.objects.filter(effective_date__lte=on_date).first()
     class Meta:
         ordering = ["-effective_date"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    rate_per_kwh__gte=Decimal("0.0001"),
+                    rate_per_kwh__lte=Decimal("1000"),
+                ),
+                name="rate_between_0_0001_and_1000",
+                violation_error_message="Rate must be between 0.0001 and 1000.",
+            ),
+        ]
 
     def __str__(self):
         return f"PHP {self.rate_per_kwh} from {self.effective_date}"
+
 
     @classmethod
     def for_date(cls, on_date):
@@ -110,18 +143,42 @@ class UsageRecord(models.Model):
                     "This appliance already has a usage record for that date. "
                     "Edit that record instead."
                 ),
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    hours_used__gte=Decimal("0.01"),
+                    hours_used__lte=Decimal("24"),
+                ),
+                name="usage_hours_between_0_01_and_24",
+                violation_error_message="Hours used must be between 0.01 and 24.",
+            ),
         ]
+    
+    def clean(self):
+        super().clean()
+        if (
+            self.appliance_id
+            and self.user_id
+            and self.appliance.owner_id != self.user_id
+        ):
+            raise ValidationError(
+                "You can only log usage for your own appliances."
+            )
 
     def __str__(self):
         return f"{self.appliance} on {self.usage_date}"
 
-    def save(self, *args, **kwargs):
-        self.rate_applied = ElectricityRate.for_date(self.usage_date)
-        self.kwh = (self.appliance.power_watts * self.hours_used / Decimal(1000)).quantize(
-            Decimal("0.0001"), rounding=ROUND_HALF_UP
-        )
+    def calculate(self, keep_rate=False):
+        """Fill in kWh, rate_applied and cost."""
+        if not (keep_rate and self.rate_applied is not None):
+            self.rate_applied = ElectricityRate.for_date(self.usage_date)
+        self.kwh = (
+            self.appliance.power_watts * self.hours_used / Decimal(1000)
+        ).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
         self.cost = (self.kwh * self.rate_applied).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
         )
+    
+    def save(self, *args, **kwargs):
+        self.calculate()
         super().save(*args, **kwargs)

@@ -1,16 +1,16 @@
-from django.shortcuts import render
+from django.contrib import messages
+from django.contrib.auth import views as auth_views
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.messages.views import SuccessMessageMixin
+from django.db.models import Count, Sum
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
-from django.views.generic import CreateView
-from .forms import CustomUserCreationForm
-from django.contrib import messages  
-from django.contrib.auth import views as auth_views  
-from django.contrib.auth.mixins import LoginRequiredMixin  
-from django.contrib.messages.views import SuccessMessageMixin  
-from django.db.models import Sum  
-from django.views.generic import TemplateView, UpdateView  
-from django.contrib.auth.views import PasswordChangeView
-from .forms import ProfileForm, StyledPasswordChangeForm
+from django.views import View
+from django.views.generic import CreateView, ListView, TemplateView, UpdateView
 
+from .forms import CustomUserCreationForm, ProfileForm, StyledPasswordChangeForm
+from .models import CustomUser
+from tracker.permissions import HouseholdAdminRequiredMixin
 
 class RegisterView(CreateView):
     form_class = CustomUserCreationForm
@@ -86,3 +86,48 @@ class PasswordChangePageView(SuccessMessageMixin, auth_views.PasswordChangeView)
     def form_invalid(self, form):
         messages.error(self.request, "Please fix the errors below and try again.")
         return super().form_invalid(form)
+
+class UserListView(HouseholdAdminRequiredMixin, ListView):
+    """Administrator-only list of accounts, with a role selector for each."""
+    model = CustomUser
+    template_name = "accounts/users.html"
+    paginate_by = 25
+
+    def get_queryset(self):
+        return CustomUser.objects.annotate(
+            appliance_total=Count("appliances", distinct=True),
+            record_total=Count("usage_records", distinct=True),
+        ).order_by("username")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["roles"] = CustomUser.Role.choices
+        return context
+
+
+class UserRoleView(HouseholdAdminRequiredMixin, View):
+    """Changes one account's role. POST only."""
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        target = get_object_or_404(CustomUser, pk=pk)
+        new_role = request.POST.get("role", "")
+        valid_roles = {value for value, _label in CustomUser.Role.choices}
+        if new_role not in valid_roles:
+            messages.error(request, "Choose a valid role.")
+        elif target.pk == request.user.pk:
+            messages.error(request, "You cannot change your own role.")
+        elif target.is_superuser:
+            messages.error(
+                request, "A superuser's access is managed in the Django admin site."
+            )
+        elif target.role == new_role:
+            messages.info(request, f"{target.username} already has that role.")
+        else:
+            target.role = new_role
+            target.save(update_fields=["role"])
+            messages.success(
+                request,
+                f"{target.username} is now a {target.get_role_display()}.",
+            )
+        return redirect("user_list")
