@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}S.A.V.E. - Users{% endblock %}
+{% block page_class %}page-top{% endblock %}
+{% block content %}
+<section class="container">
+  <div class="page-head">
+    <div>
+      <h2 class="panel-title">Users</h2>
+      <p class="panel-sub">Accounts in the system. Change a user's role here; your own role and superusers cannot be changed.</p>
+    </div>
+  </div>
+  <div class="card table-card">
+    {% if object_list %}
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Username</th><th>Name</th><th>Household</th>
+            <th class="num">Appliances</th><th class="num">Records</th>
+            <th>Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in object_list %}
+          <tr>
+            <td>{{ u.username }}{% if u.pk == user.pk %} <small>(you)</small>{% endif %}</td>
+            <td>{{ u.get_full_name|default:"—" }}</td>
+            <td>{{ u.household_name|default:"—" }}</td>
+            <td class="num">{{ u.appliance_total }}</td>
+            <td class="num">{{ u.record_total }}</td>
+            <td>
+              {% if u.pk == user.pk or u.is_superuser %}
+                {{ u.get_role_display }}{% if u.is_superuser %} <small>(superuser)</small>{% endif %}
+              {% else %}
+              <form method="post" action="{% url 'user_role' u.pk %}" class="inline-form">
+                {% csrf_token %}
+                <select name="role" class="field-input" aria-label="Role for {{ u.username }}">
+                  {% for value, label in roles %}
+                  <option value="{{ value }}" {% if u.role == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-outline" type="submit">Save</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No users yet.</p>
+    {% endif %}
+  </div>
+  {% include "partials/_pagination.html" %}
+</section>
+{% endblock %}

@@ -312,8 +312,13 @@ class UsageCreateView(FormPageMixin, LoginRequiredMixin, CreateView):
             context["notice_link"] = "Add an appliance"
         return context
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["all_households"] = is_household_admin(self.request.user)
+        return kwargs
+        
     def form_valid(self, form):
-        form.instance.user = self.request.user
+        form.instance.user = form.cleaned_data["appliance"].owner
         return super().form_valid(form)
 
     def get_success_url(self):
