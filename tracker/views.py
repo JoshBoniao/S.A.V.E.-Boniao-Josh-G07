@@ -104,7 +104,7 @@ class ApplianceListView(QuerystringMixin, OwnerScopedMixin, ListView):
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related("category", "owner")
-        query = self.request.GET.get("q", "").strip()
+        query = self.request.GET.get("q", "").replace("\x00", "").strip()
         category = self.request.GET.get("category", "")
         if query:
             queryset = queryset.filter(name__icontains=query)
