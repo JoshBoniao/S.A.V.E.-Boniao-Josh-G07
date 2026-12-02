@@ -2,7 +2,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -45,6 +45,16 @@ class Appliance(models.Model):
 
     def __str__(self):
         return self.name
+    
+    def recalculate_usage(self):
+        """Recalculate saved kWh and cost after the power rating changes.
+        Each record keeps the rate it was saved with."""
+        records = list(self.usage_records.all())
+        for record in records:
+            record.appliance = self
+            record.calculate(keep_rate=True)
+        UsageRecord.objects.bulk_update(records, ["kwh", "cost"])
+        return len(records)
 
 class ElectricityRate(models.Model):
     rate_per_kwh = models.DecimalField(
@@ -116,12 +126,17 @@ class UsageRecord(models.Model):
     def __str__(self):
         return f"{self.appliance} on {self.usage_date}"
 
-    def save(self, *args, **kwargs):
-        self.rate_applied = ElectricityRate.for_date(self.usage_date)
-        self.kwh = (self.appliance.power_watts * self.hours_used / Decimal(1000)).quantize(
-            Decimal("0.0001"), rounding=ROUND_HALF_UP
-        )
+    def calculate(self, keep_rate=False):
+        """Fill in kWh, rate_applied and cost."""
+        if not (keep_rate and self.rate_applied is not None):
+            self.rate_applied = ElectricityRate.for_date(self.usage_date)
+        self.kwh = (
+            self.appliance.power_watts * self.hours_used / Decimal(1000)
+        ).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
         self.cost = (self.kwh * self.rate_applied).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
         )
+
+    def save(self, *args, **kwargs):
+        self.calculate()
         super().save(*args, **kwargs)

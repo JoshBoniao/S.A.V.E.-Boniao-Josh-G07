@@ -6,13 +6,13 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from .forms import ApplianceForm, ElectricityRateForm, UsageFilterForm, UsageRecordForm, ReportFilterForm
 from .models import Appliance, Category, ElectricityRate, UsageRecord
 from django.utils import timezone
-from django.db.models import Count, Sum
 from django.views.generic import DetailView
 from decimal import Decimal
 from django.contrib.auth import get_user_model
-from django.db.models import DecimalField, F, OuterRef, Subquery
+from django.db.models import DecimalField, F, OuterRef, Subquery, Count, Sum
 from django.db.models.functions import Coalesce, TruncMonth, TruncYear
 from django.views.generic import TemplateView
+from django.db import transaction
 from .permissions import (
     HouseholdAdminRequiredMixin,
     OwnerScopedMixin,
@@ -139,10 +139,24 @@ class ApplianceUpdateView(FormPageMixin, OwnerScopedMixin, UpdateView):
     model = Appliance
     form_class = ApplianceForm
     page_title = "Edit appliance"
-    page_intro = "Changing the power rating affects new usage records only; past records keep their saved kWh and cost."
+    page_intro = ("Changing the power rating also recalculates this "
+                  "appliance's saved kWh and cost. Each record keeps its rate.")
     submit_label = "Save changes"
     cancel_url = reverse_lazy("appliance_list")
     success_message = "Appliance “{obj}” was updated."
+
+    def form_valid(self, form):
+        watts_changed = "power_watts" in form.changed_data
+        with transaction.atomic():
+            response = super().form_valid(form)
+            count = self.object.recalculate_usage() if watts_changed else 0
+        if count:
+            messages.info(
+                self.request,
+                f"{count} saved usage record{'s were' if count != 1 else ' was'} "
+                "recalculated with the new power rating.",
+            )
+        return response
 
     def get_success_url(self):
         return reverse("appliance_list")

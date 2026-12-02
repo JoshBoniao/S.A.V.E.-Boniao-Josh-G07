@@ -1,8 +1,6 @@
 from django import forms
-from .models import ElectricityRate
-from .models import Appliance
 from django.utils import timezone
-from .models import Category, UsageRecord
+from .models import Category, UsageRecord, Appliance, ElectricityRate
 
 class StyledFormMixin:
     def style_fields(self):
@@ -80,6 +78,11 @@ class UsageRecordForm(StyledFormMixin, forms.ModelForm):
         usage_date = self.cleaned_data["usage_date"]
         if usage_date > timezone.localdate():
             raise forms.ValidationError("The date cannot be in the future.")
+        if not ElectricityRate.objects.filter(effective_date__lte=usage_date).exists():
+            raise forms.ValidationError(
+                "No electricity rate is in force on that date. Ask an "
+                "administrator to add a rate effective on or before it."
+            )
         return usage_date
 
 
