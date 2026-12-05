@@ -5,11 +5,7 @@ from decimal import Decimal
 from tracker.models import ElectricityRate
 User = get_user_model()
 
- ElectricityRate.objects.get_or_create(
-            effective_date=date(2026, 1, 1),
-            defaults={"rate_per_kwh": Decimal("12.00")},
-        )
-        self.stdout.write("Default rate ensured (PHP 12.00 from 2026-01-01).")
+        
         
 TEST_ACCOUNTS = [
     {
@@ -49,3 +45,8 @@ class Command(BaseCommand):
                 f"{'Created' if created else 'Updated'} {user.username} "
                 f"({user.get_role_display()})"
             )
+        ElectricityRate.objects.get_or_create(
+            effective_date=date(2026, 1, 1),
+            defaults={"rate_per_kwh": Decimal("12.00")},
+        )
+        self.stdout.write("Default rate ensured (PHP 12.00 from 2026-01-01).")

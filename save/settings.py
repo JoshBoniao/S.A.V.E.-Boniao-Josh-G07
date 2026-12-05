@@ -51,6 +51,11 @@ ALLOWED_HOSTS = [
     for h in os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
     if h.strip()
 ]
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if o.strip()
+]
 
 # Application definition
 
@@ -68,6 +73,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -109,9 +115,15 @@ DATABASES = {
 
 # Every request runs in one transaction: a failed request saves nothing half-done.
 DATABASES['default']['ATOMIC_REQUESTS'] = True
+# Don't keep connections open while testing, so the test database can be dropped.
+if 'test' in sys.argv:
+    DATABASES['default']['CONN_MAX_AGE'] = 0
 
+    
 # Production-only switches, turned on from .env when the site is served over HTTPS.
 if os.getenv('HTTPS_ONLY', 'False').strip().lower() in ('1', 'true', 'yes'):
+    # Render ends HTTPS at its proxy, so trust its forwarded header.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -154,6 +166,11 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
